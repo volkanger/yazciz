@@ -1,5 +1,8 @@
-.flatpak*
-flatpak*
-tuhi.egg-info
-__pycache__
-*.swp
+.DS_Store
+xcuserdata/
+build/
+dist/
+Local.xcconfig
+CLAUDE.md
+TODO.md
+DEVICES.md
