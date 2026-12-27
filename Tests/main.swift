@@ -3,10 +3,10 @@
 //   swiftc -swift-version 5 SparkSync/Core/*.swift Tests/main.swift -o /tmp/sparktests && /tmp/sparktests Tests
 import Foundation
 @MainActor final class FakeSpark {
-  var id:[UInt8]?; var pairing=false; var files:[[UInt8]]=[]; var session:SparkSession!; var corrupt=false; var latePen=false; var strayOK=false; var deletes=0; var dieOnDelete=false
+  var id:[UInt8]?; var pairing=false; var files:[[UInt8]]=[]; var session:SparkSession!; var corrupt=false; var latePen=false; var strayOK=false; var deletes=0; var dieOnDelete=false; var maxCount=Int.max; var deleteError=false; var busyAfterDelete=false; var deletedAt=Date.distantPast; var needsCount=false; var needsPaper=false; var stale=false
   func at(_ s:Double,_ f:@escaping @MainActor()->Void){ Task{ @MainActor in try? await Task.sleep(nanoseconds:UInt64(s*1e9)); f() } }
   func out(_ op:UInt8,_ d:[UInt8]){ let m=[op,UInt8(d.count)]+d; let k=m.count/2; session.receive(Array(m[..<k])); session.receive(Array(m[k...])) }
-  func write(_ b:[UInt8]) { precondition(Int(b[1])==b.count-2); at(0.001){ self.handle(b[0],Array(b[2...])) } }
+  func write(_ b:[UInt8]) { precondition(Int(b[1])==b.count-2); DispatchQueue.main.async { MainActor.assumeIsolated { self.handle(b[0],Array(b[2...])) } } }
   var pend:[UInt8]=[]
   func handle(_ op:UInt8,_ a:[UInt8]) {
     switch op {
@@ -15,15 +15,15 @@ import Foundation
     case 0xe5: id=pend; pairing=false; out(0xb3,[0])
     case 0xb6: precondition(a.count==6); out(0xb3,[0])
     case 0xb9: out(0xba,[0x44,1])
-    case 0xb1: precondition(a==[1]); out(0xb3,[0])
-    case 0xc1: out(0xc2,[UInt8(files.count>>8),UInt8(files.count&255)])
-    case 0xc5: if files.count%2==0 {out(0xc7,[0,0,0,9])}; out(0xcd,[0x26,0x12,0x26,0x18,0x42,UInt8(files.count%10)])
+    case 0xb1: precondition(a==[1]); if needsPaper {stale=false}; out(0xb3,[0])
+    case 0xc1: if needsCount {stale=false}; let k=min(files.count,maxCount); out(0xc2,[UInt8(k>>8),UInt8(k&255)])
+    case 0xc5: if stale {out(0xb3,[1]); return}; if busyAfterDelete && Date().timeIntervalSince(deletedAt)<0.2 {out(0xb3,[1]); return}; if files.count%2==0 {out(0xc7,[0,0,0,9])}; out(0xcd,[0x26,0x12,0x26,0x18,0x42,UInt8(files.count%10)])
     case 0xc3: out(0xc8,[0xbe]); let f=files[0]; let chunks=stride(from:0,to:f.count,by:20).map{Array(f[$0..<min($0+20,f.count)])}
       let c=CRC32.checksum(f) ^ (corrupt ? 1:0)
       for (i,k) in chunks.enumerated() where !(latePen && i==chunks.count-1) {session.receivePen(k)}
       out(0xc8,[0xed]); out(0xc9,[UInt8(c>>24),UInt8(c>>16&255),UInt8(c>>8&255),UInt8(c&255)])
       if latePen {let l=chunks.last!; at(0.15){self.session.receivePen(l)}}
-    case 0xca: if dieOnDelete {session.fail(.disconnected);return}; files.removeFirst(); deletes+=1; if strayOK {out(0xb3,[0])}
+    case 0xca: if dieOnDelete {session.fail(.disconnected);return}; files.removeFirst(); deletes+=1; deletedAt=Date(); if needsCount || needsPaper {stale=true}; if deleteError {out(0xb3,[1])}; if strayOK {out(0xb3,[0])}
     default: fatalError("op \(op)") } }
   func connect()->SparkSession{ session=SparkSession(timeout:0.3){[unowned self] b in self.write(b)}; return session }
 }
@@ -59,6 +59,19 @@ do{ _=try await s.connect().sync(id:id){_ in}; ck(false,"x")}catch{ck(error as? 
 s.corrupt=false
 struct Full:Error{}
 do{ _=try await s.connect().sync(id:id){_ in throw Full()}; ck(false,"x")}catch{ try await Task.sleep(nanoseconds:50_000_000); ck(error is Full&&s.deletes==0&&s.files.count==1,"page is not deleted when saving fails")}
+s.files=Array(files); s.maxCount=1; s.deletes=0
+n=try await s.connect().sync(id:id){_ in}; ck(n==3&&s.deletes==3,"all pages synced when the count reports one at a time")
+s.maxCount=Int.max
+s.files=Array(files); s.strayOK=false; s.busyAfterDelete=true; s.deletedAt=Date.distantPast
+n=try await s.connect().sync(id:id){_ in}; ck(n==3,"waits after a delete before asking for the next page")
+s.busyAfterDelete=false; s.files=Array(files); s.deleteError=true
+n=try await s.connect().sync(id:id){_ in}; ck(n==3,"a status sent for the delete is swallowed")
+s.deleteError=false
+s.files=Array(files); s.needsCount=true
+n=try await s.connect().sync(id:id){_ in}; ck(n==3,"counts again after a delete")
+s.needsCount=false; s.stale=false; s.files=Array(files); s.needsPaper=true
+n=try await s.connect().sync(id:id){_ in}; ck(n==3,"recovers from error 1 by setting paper mode again")
+s.needsPaper=false; s.stale=false; s.files=[files[0]]
 let before=store.all().count; s.dieOnDelete=true
 _ = try? await s.connect().sync(id:id){ _ = try store.save($0) }; s.dieOnDelete=false
 _ = try await s.connect().sync(id:id){ _ = try store.save($0) }

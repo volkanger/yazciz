@@ -177,27 +177,57 @@ final class SparkSession {
         if b.data.count >= 2 { onBattery(Battery(percent: Int(b.data[0]), isCharging: b.data[1] == 1)) }
 
         try await command(0xb1, [0x01], "paper mode")
-        let c = try await query(0xc1, expecting: [0xc2], "page count")
-        guard c.data.count >= 2 else { throw SparkError.unexpected("page count: \(c.hex)") }
-        let total = Int(c.data[0]) << 8 | Int(c.data[1])
+        var waiting = try await pageCount()
 
-        for n in 0..<total {
-            onProgress(n + 1, total)
+        // Count again after every delete. A real Spark rejects a page request that directly
+        // follows a delete, and the first count may not cover every page.
+        var synced = 0
+        while waiting > 0 {
+            onProgress(synced + 1, synced + waiting)
             let page = try await downloadOldest()
             try await save(page)
-            try write(0xca, [0])   // delete; the Spark sends no reply
+            try await deleteOldest()
+            synced += 1
+            // This also makes sure the last delete is handled before we disconnect.
+            waiting = (try? await pageCount()) ?? 0
         }
-        if total > 0 {
-            // Wait for any answer, so the last delete is handled before we disconnect.
-            _ = try? await query(0xc1, expecting: [0xc2], "page count")
+        return synced
+    }
+
+    /// Gives the Spark a moment, and swallows a status if one comes back for the delete.
+    private func deleteOldest() async throws {
+        try write(0xca, [0])
+        do {
+            let m = try await next("delete", timeout: min(timeout, 1))
+            guard m.opcode == 0xb3 else { throw SparkError.unexpected("delete: \(m.hex)") }
+        } catch SparkError.timeout {}
+    }
+
+    private func pageCount() async throws -> Int {
+        let c = try await query(0xc1, expecting: [0xc2], "page count")
+        guard c.data.count >= 2 else { throw SparkError.unexpected("page count: \(c.hex)") }
+        return Int(c.data[0]) << 8 | Int(c.data[1])
+    }
+
+    /// The oldest page's date. On error 1, sets paper mode and counts again before retrying.
+    private func pageInfo() async throws -> SparkMessage {
+        var attempt = 1
+        while true {
+            do {
+                // Sometimes a size (c7) comes before the timestamp (cd).
+                let info = try await query(0xc5, expecting: [0xc7, 0xcd], "page info")
+                return info.opcode == 0xc7 ? try await reply([0xcd], "page date") : info
+            } catch SparkError.device(1) where attempt < 4 {
+                attempt += 1
+                try await Task.sleep(nanoseconds: UInt64(min(timeout, 1) * 1_000_000_000))
+                try await command(0xb1, [0x01], "paper mode")
+                _ = try await pageCount()
+            }
         }
-        return total
     }
 
     private func downloadOldest() async throws -> ReceivedPage {
-        // Sometimes a size (c7) comes before the timestamp (cd).
-        var info = try await query(0xc5, expecting: [0xc7, 0xcd], "page info")
-        if info.opcode == 0xc7 { info = try await reply([0xcd], "page date") }
+        let info = try await pageInfo()
         let date = Self.decodeTime(info.data) ?? Date()
 
         penData = []

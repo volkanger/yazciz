@@ -42,6 +42,8 @@ final class SparkCentral: NSObject {
     @ObservationIgnored private var isPairing = false
     @ObservationIgnored private var searchStarted = Date.distantPast
     @ObservationIgnored private var failures = 0
+    /// False while a connection request is only pending.
+    @ObservationIgnored private var isConnected = false
     @ObservationIgnored private var pairing: Pairing? {
         didSet {
             isPaired = pairing != nil
@@ -109,6 +111,7 @@ final class SparkCentral: NSObject {
         p.delegate = self
         tx = nil
         notifying = []
+        isConnected = false
         central.connect(p)   // never times out: completes when the Spark's button is pressed
     }
 
@@ -277,6 +280,7 @@ extension SparkCentral: CBCentralManagerDelegate, CBPeripheralDelegate {
     nonisolated func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         MainActor.assumeIsolated {
             guard peripheral === self.peripheral else { return }
+            isConnected = true
             note("Connected")
             status = isPairing ? .connecting : .syncing(page: 0, total: 0)
             peripheral.discoverServices(nil)
@@ -288,7 +292,12 @@ extension SparkCentral: CBCentralManagerDelegate, CBPeripheralDelegate {
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
-        MainActor.assumeIsolated { lost(peripheral, error) }
+        MainActor.assumeIsolated {
+            // The disconnect we asked for can arrive after the next request is already pending.
+            guard isConnected else { return }
+            isConnected = false
+            lost(peripheral, error)
+        }
     }
 
     nonisolated func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
