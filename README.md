@@ -14,7 +14,7 @@ An iPhone and iPad app for the Wacom Bamboo Spark, replacing the discontinued Wa
 
 ## Status
 
-Early. The protocol, decoder and storage pass tests against a simulated Spark. Syncing with a real Spark and saving to Photos are not verified yet.
+Used with a real Bamboo Spark. The protocol, decoder and storage also have tests against a simulated one.
 
 Only the Bamboo Spark is supported. Slate and Folio are rejected.
 
