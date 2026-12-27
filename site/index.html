@@ -1,21 +1,33 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Yazçiz!</title>
-<style>
-  :root { color-scheme: light dark }
-  body { font: 17px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 3rem auto; padding: 0 1rem }
-  .get { display: inline-block; background: #185cbc; color: #fff; padding: .7rem 1.4rem; border-radius: .6rem; text-decoration: none }
-  small { opacity: .7 }
-</style>
-<h1>Yazçiz!</h1>
-<p>Sync your Wacom Bamboo Spark to your iPhone. No account, no server.</p>
-<p><a class="get" href="Yazciz.ipa">Download Yazciz.ipa</a></p>
-<p>iOS 17 or later. The file is unsigned: install it with <a href="https://altstore.io">AltStore</a>,
-<a href="https://sidestore.io">SideStore</a> or <a href="https://sideloadly.io">Sideloadly</a>,
-which sign it with your own Apple ID. With a free Apple ID, refresh it every 7 days.</p>
-<p>Early version: not yet verified with real hardware.</p>
-<p><a href="https://github.com/volkanger/yazciz">Repository on GitHub</a> · <a href="source.zip">Source code</a> (GPL-2.0-or-later)</p>
-<p><small>Protocol based on <a href="https://github.com/tuhiproject/tuhi">Tuhi</a>. Not affiliated with Wacom.</small></p>
+<title>Yazçiz! · Your Bamboo Spark, on your iPhone</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Public+Sans:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<a class="brand" href="/"><img src="icon.png" alt="">Yazçiz!</a>
+<h1>Write on paper.<br>Keep it on your phone.</h1>
+<p><em>Yaz, çiz!</em> is Turkish for “write, draw!”. Yazçiz! syncs the pages from your Wacom Bamboo Spark to your iPhone or iPad over Bluetooth, now that Inkspace is gone. No account, no server.</p>
+<p><a class="button" href="/download">Download for iPhone</a></p>
+<h2>What it does</h2>
+<ul>
+  <li>Syncs when you press the Spark's button.</li>
+  <li>Keeps every page as raw pen data and as a PDF.</li>
+  <li>Saves an image of each page to Photos, dated when you wrote it.</li>
+  <li>Copies PDFs to a folder you pick, such as one in iCloud Drive.</li>
+  <li>Deletes a page from the Spark only after it is checked and saved.</li>
+</ul>
+<h2>Early version</h2>
+<p>Tested against a simulated Spark; syncing with a real one is not verified yet. Only the Bamboo Spark is supported, not Slate or Folio.</p>
+<footer>
+  <p class="muted"><a href="/">Home</a> · <a href="/download">Download</a> · <a href="/privacy">Privacy</a> · <a href="https://github.com/volkanger/yazciz">GitHub</a> · <a href="/source.zip">Source (GPL-2.0-or-later)</a></p>
+  <p class="muted">Protocol based on <a href="https://github.com/tuhiproject/tuhi">Tuhi</a>. Yazçiz! is independent and isn't affiliated with or endorsed by Wacom. Wacom, Bamboo and Inkspace are trademarks of their owner, used only to identify compatible hardware.</p>
+</footer>
+</main>
+</body>
 </html>

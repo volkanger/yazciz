@@ -24,7 +24,7 @@ The Spark talks to one app at a time: pairing here disconnects any other app.
 
 Requires iOS 17 or later.
 
-**Sideload:** get `Yazciz.ipa` from [yazciz.ger.llc](https://yazciz.ger.llc) and install it with [AltStore](https://altstore.io), [SideStore](https://sidestore.io) or [Sideloadly](https://sideloadly.io), which sign it with your own Apple ID. With a free Apple ID the app must be refreshed every 7 days.
+**Sideload:** get `Yazciz.ipa` from [yazciz.ger.llc/download](https://yazciz.ger.llc/download) and install it with [AltStore](https://altstore.io), [SideStore](https://sidestore.io) or [Sideloadly](https://sideloadly.io), which sign it with your own Apple ID. With a free Apple ID the app must be refreshed every 7 days.
 
 **Build:** open `SparkSync.xcodeproj` in Xcode (the project keeps its working name). Put your team in `Local.xcconfig`:
 

@@ -15,4 +15,10 @@ cp -R "$tmp/build/Release-iphoneos/SparkSync.app" "$tmp/Payload/"
 rm -rf dist && mkdir dist
 (cd "$tmp" && zip -qry "$root/dist/Yazciz.ipa" Payload)
 git archive --prefix=yazciz/ -o dist/source.zip HEAD
-cp site/index.html dist/
+cp site/* dist/
+app="$tmp/Payload/SparkSync.app"
+version=$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")
+build=$(plutil -extract CFBundleVersion raw "$app/Info.plist")
+size=$(($(stat -f %z dist/Yazciz.ipa) / 1000))
+sha=$(shasum -a 256 dist/Yazciz.ipa | cut -d' ' -f1)
+sed -i '' "s/@VERSION@/$version/g; s/@BUILD@/$build/g; s/@SIZE@/$size KB/g; s/@SHA@/$sha/g" dist/download.html
